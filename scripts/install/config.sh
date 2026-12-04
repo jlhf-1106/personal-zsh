@@ -23,25 +23,26 @@ setup_starship() {
     fi
 }
 
-# Claude Code status line: deploys the script to ~/.claude and points
-# statusLine in ~/.claude/settings.json at it, keeping every other setting.
-setup_claude_statusline() {
-    [ "$INSTALL_CLAUDE_STATUSLINE" = true ] || return 0
-    echo "🤖 Setting up Claude Code status line..."
-    local CLAUDE_DIR="$HOME/.claude"
-    local SCRIPT="$CLAUDE_DIR/statusline-command.sh"
-    local SETTINGS="$CLAUDE_DIR/settings.json"
-    mkdir -p "$CLAUDE_DIR"
+# Shared helper for CLI status line scripts (Claude Code, Antigravity CLI).
+# Deploys the script and updates statusLine in settings.json, keeping other keys.
+_setup_cli_statusline() {
+    local LABEL="$1"
+    local SRC="$2"
+    local SCRIPT="$3"
+    local SETTINGS="$4"
+    local BACKUP_PREFIX="$5"
+    local SETTINGS_MODE="${6:-}"
+    mkdir -p "${SCRIPT%/*}"
 
-    if ! cp "$REPO_DIR/config/claude/statusline-command.sh" "$SCRIPT"; then
-        SUMMARY_FAILED+=("Claude Code Status Line (copy failed)")
+    if ! cp "$SRC" "$SCRIPT"; then
+        SUMMARY_FAILED+=("$LABEL (copy failed)")
         return 1
     fi
     chmod +x "$SCRIPT"
 
     if ! command -v jq &> /dev/null; then
         log_warn "jq not found; add statusLine to $SETTINGS manually."
-        SUMMARY_FAILED+=("Claude Code Status Line (jq missing, settings.json not updated)")
+        SUMMARY_FAILED+=("$LABEL (jq missing, settings.json not updated)")
         return 1
     fi
 
@@ -51,25 +52,61 @@ setup_claude_statusline() {
         # Never rewrite a settings file we cannot parse.
         if ! jq -e 'type == "object"' "$SETTINGS" &> /dev/null; then
             log_warn "$SETTINGS is not a JSON object; left untouched."
-            SUMMARY_FAILED+=("Claude Code Status Line (invalid settings.json)")
+            SUMMARY_FAILED+=("$LABEL (invalid settings.json)")
             return 1
         fi
         local BACKUP_DIR="$CONFIG_DEST/backups"
         mkdir -p "$BACKUP_DIR"
-        cp "$SETTINGS" "$BACKUP_DIR/claude-settings.json.bak.$(date +%Y%m%d_%H%M%S)"
+        cp -p "$SETTINGS" "$BACKUP_DIR/${BACKUP_PREFIX}.bak.$(date +%Y%m%d_%H%M%S)"
         JQ_IN=("$SETTINGS")
     fi
 
     # The command goes through a shell, so quote the path ($HOME may contain spaces).
+    # Keep existing statusLine object keys (e.g. padding, stack_with_default) when present.
+    # Enforce target mode or preserve existing permissions on $TMP before mv so there is no readable window.
     local TMP="$SETTINGS.tmp.$$"
-    if jq --arg cmd "bash \"$SCRIPT\"" '.statusLine = {type: "command", command: $cmd}' \
+    local PREP_OK=true
+    if [ -n "$SETTINGS_MODE" ]; then
+        (umask 077 && : > "$TMP") && chmod "$SETTINGS_MODE" "$TMP" || PREP_OK=false
+    elif [ -f "$SETTINGS" ]; then
+        cp -p "$SETTINGS" "$TMP" || PREP_OK=false
+    fi
+    if [ "$PREP_OK" = true ] && jq --arg cmd "bash \"$SCRIPT\"" \
+        '.statusLine = ((.statusLine | if type == "object" then . else {} end) + {type: "command", command: $cmd})' \
         "${JQ_IN[@]}" > "$TMP" && mv "$TMP" "$SETTINGS"; then
-        SUMMARY_SUCCESS+=("Claude Code Status Line")
+        SUMMARY_SUCCESS+=("$LABEL")
     else
         rm -f "$TMP"
-        SUMMARY_FAILED+=("Claude Code Status Line (settings.json update failed)")
+        SUMMARY_FAILED+=("$LABEL (settings.json update failed)")
         return 1
     fi
+}
+
+# Claude Code status line: deploys the script to ~/.claude and points
+# statusLine in ~/.claude/settings.json at it, keeping every other setting.
+setup_claude_statusline() {
+    [ "$INSTALL_CLAUDE_STATUSLINE" = true ] || return 0
+    echo "🤖 Setting up Claude Code status line..."
+    _setup_cli_statusline \
+        "Claude Code Status Line" \
+        "$REPO_DIR/config/claude/statusline-command.sh" \
+        "$HOME/.claude/statusline-command.sh" \
+        "$HOME/.claude/settings.json" \
+        "claude-settings.json"
+}
+
+# Antigravity CLI status line: deploys the script to ~/.gemini/antigravity-cli and
+# points statusLine in ~/.gemini/antigravity-cli/settings.json at it (0600).
+setup_antigravity_statusline() {
+    [ "$INSTALL_ANTIGRAVITY_STATUSLINE" = true ] || return 0
+    echo "🚀 Setting up Antigravity CLI status line..."
+    _setup_cli_statusline \
+        "Antigravity CLI Status Line" \
+        "$REPO_DIR/config/antigravity/statusline.sh" \
+        "$HOME/.gemini/antigravity-cli/statusline.sh" \
+        "$HOME/.gemini/antigravity-cli/settings.json" \
+        "antigravity-settings.json" \
+        "600"
 }
 
 copy_modular_configs() {

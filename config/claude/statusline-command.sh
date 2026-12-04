@@ -3,6 +3,7 @@
 # All Nerd Font glyphs (caps, separators, OS/branch/node/clock icons) are read at
 # runtime from ~/.config/starship.toml, so they always match the prompt.
 # Segments: os+user | directory | git branch+status | node | time, then 5h usage, model and effort pills.
+# shortcut: Starship segments and right-alignment are duplicated in config/antigravity/statusline.sh to keep single-file deploys; extract a shared helper when a third CLI status line is added or both diverge.
 SEP=$'\x1f'
 
 # One jq call: cwd, model, effort level (only sent for models that support it), 5h usage (rounded, clamped to 0..100 in jq so it never depends on the

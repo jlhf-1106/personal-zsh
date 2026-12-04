@@ -83,6 +83,7 @@ select_features() {
     confirm_feature "FZF" "Fzf (Fuzzy Finder)" && add_brew_dep fzf
     confirm_feature "EXTRACT" "Extract Utility" && SELECTED_OMZ_PLUGINS="$SELECTED_OMZ_PLUGINS extract"
     confirm_feature "WD" "Warp Directory (wd)" && { SELECTED_OMZ_PLUGINS="$SELECTED_OMZ_PLUGINS wd"; SELECTED_CONFIG_FILES="$SELECTED_CONFIG_FILES wd.zsh"; }
-    # The status line script and the settings.json merge both need jq.
+    # The status line scripts and the settings.json merges both need jq.
     confirm_feature "CLAUDE_STATUSLINE" "Claude Code status line (Starship style)" && { INSTALL_CLAUDE_STATUSLINE=true; add_brew_dep jq; }
+    confirm_feature "ANTIGRAVITY_STATUSLINE" "Antigravity CLI status line (Starship style)" && { INSTALL_ANTIGRAVITY_STATUSLINE=true; add_brew_dep jq; }
 }

@@ -48,6 +48,7 @@ else
     # 4. Configuration Phase
     setup_starship
     setup_claude_statusline
+    setup_antigravity_statusline
     copy_modular_configs
     if [ -s "$HOME/.oh-my-zsh/oh-my-zsh.sh" ]; then
         generate_zshrc
