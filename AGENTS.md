@@ -61,13 +61,13 @@ This file provides core context and guidelines for AI agents (Gemini, Claude, et
 | Path | Purpose | Used by |
 | --- | --- | --- |
 | `AGENTS.md` | Shared project instructions | Codex, Antigravity, Cursor, GitHub Copilot, Windsurf, Zed, Jules, Amp, Aider, etc. |
-| `CLAUDE.md` | Imports `AGENTS.md` via `@AGENTS.md` (+ Claude-only notes) | Claude Code |
+| `CLAUDE.md` | Imports `AGENTS.md` and `.agents/rules/*.md` via `@` (+ Claude-only notes) | Claude Code |
+| `.agents/rules/` | Shared project rules (`ponytail.md`, `readme.md`; `trigger: always_on`) | Antigravity (native), Claude Code (via `CLAUDE.md`) |
 | `config/claude/AGENTS.md`, `config/claude/CLAUDE.md` | Status line details; `CLAUDE.md` imports `@AGENTS.md`, loaded only under `config/claude/` | All tools / Claude Code |
 | `scripts/AGENTS.md`, `scripts/CLAUDE.md` | Details for `scripts/` only (PATH migration); `scripts/CLAUDE.md` imports `@AGENTS.md`, loaded only when working under `scripts/` | All tools / Claude Code |
-| `.agents/rules/`, `.agents/workflows/` | Optional Antigravity-only rules/workflows (create only if needed) | Antigravity |
 | `package.json` → `@caveman-ai/cli` | Dev-only Caveman CLI: `pnpm caveman <agent>` wraps an agent with local context compression (Node 22.13+) | Claude Code, Codex, Gemini CLI, Aider, OpenCode, … |
 
-- **Skills**: none at project level; `caveman`, `ponytail*` and `board-sync` are user-level (`~/.claude/skills`, `~/.agents/skills`). Do not add project skills that duplicate them.
+- **Skills**: none at project level; `caveman`, `ponytail*` and `board-sync` are user-level (`~/.claude/skills`, `~/.agents/skills`, `~/.gemini/config/skills`). Do not add project skills that duplicate them.
 - **Scope**: The Caveman CLI is tooling for *developing this repo*. It is not an installer feature: never add it to `install.sh`, `scripts/install/` or `config/`.
 - **Local settings** (`.claude/settings.local.json`, `CLAUDE.local.md`) are git-ignored.
 

@@ -166,20 +166,21 @@ CI uses Node.js 22 (required by the `@caveman-ai/cli` devDependency).
     - `plugins/`: Tool-specific and functional configurations (Brew, Docker, SDKMAN, etc.).
     - `starship.toml`: Starship configuration using the Gruvbox Rainbow preset.
     - `claude/statusline-command.sh`: Optional Claude Code status line (deployed to `~/.claude/`).
-- `AGENTS.md`, `CLAUDE.md`, `.claude/`: AI coding agent configuration (see below).
+- `AGENTS.md`, `CLAUDE.md`, `.agents/`: AI coding agent configuration (see below).
 
 ## AI Agents
 
 The repository is set up to work with the most popular AI coding agents using a single source of truth:
 
 - **`AGENTS.md`** (root): shared project instructions. Read natively by Codex, Google Antigravity, Cursor, GitHub Copilot, Windsurf, Zed, Jules, Amp, Aider and others.
-- **`CLAUDE.md`**: imports `AGENTS.md` for Claude Code (`@AGENTS.md`).
+- **`.agents/rules/`**: shared project rules (`ponytail.md`, `readme.md`), loaded natively by Antigravity and imported by `CLAUDE.md` for Claude Code.
+- **`CLAUDE.md`**: imports `AGENTS.md` and `.agents/rules/*.md` for Claude Code (`@`).
 
 Development tooling for working on this repo with agents (not deployed by `install.sh`):
 
 - **[Caveman CLI](https://www.npmjs.com/package/@caveman-ai/cli)** (`@caveman-ai/cli`, devDependency): after `pnpm install`, run `pnpm caveman claude` (or `codex`, `gemini`, …) to run an agent through its local context-compression proxy; `pnpm caveman stats` shows token usage. Requires Node.js 22.13+; the first run (or `pnpm caveman setup --install`) downloads its companion binaries into `~/.caveman/bin`.
 
-To add instructions, edit `AGENTS.md`. Personal agent settings (`.claude/settings.local.json`, `CLAUDE.local.md`) are git-ignored.
+To add instructions, edit `AGENTS.md` (or add a rule under `.agents/rules/` and import it in `CLAUDE.md`). Personal agent settings (`.claude/settings.local.json`, `CLAUDE.local.md`) are git-ignored.
 
 ## Utilities
 

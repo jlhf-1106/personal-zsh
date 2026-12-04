@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 # Ponytail: smallest complete change
 
 Apply the user-level `ponytail` skill (level `full`) to every coding task in this repo. Do not copy its text here.
