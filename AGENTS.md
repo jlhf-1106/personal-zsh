@@ -18,6 +18,11 @@ This file provides core context and guidelines for AI agents (Gemini, Claude, et
     - `config.sh`: Deployment of Starship configuration, modular configs, and fonts. `generate_zshrc` always moves the old `~/.zshrc` (file or symlink) to `~/.zsh_config/backups/` first.
 - **Preferences**: Persists preferences in `.zsh_plugins.env` (git-ignored, per machine; never commit it).
 
+### Claude Code Status Line
+- **Feature** `CLAUDE_STATUSLINE` (optional, adds `jq` via `add_brew_dep`). `setup_claude_statusline` (`config.sh`) copies `config/claude/statusline-command.sh` to `~/.claude/` and sets `statusLine` in `~/.claude/settings.json` with `jq`, keeping other keys; backs up the old file to `~/.zsh_config/backups/`, never rewrites invalid JSON.
+- **Script**: mirrors the Starship segments (glyphs read at runtime from `~/.config/starship.toml`; palette hardcoded, text pure white), then flush right a 5h usage bar (orange `#eb6a1d`) and the model (red `#c22144`). Right margin `STATUSLINE_MARGIN` (default 6). Must stay fast: no slow commands; `node --version` is cached 5 min in `~/.cache/claude-statusline/`.
+- **Tests**: `tests/claude_statusline.bats`.
+
 ### PATH Migration
 - **Manual only**: `scripts/migrate_path.sh` is run by hand from the repo, never at shell startup: moved lines lose variables defined earlier in `.zshrc` and lose PATH priority (macOS `path_helper` and `brew shellenv` run after `.zshenv`), so the user must review the dry run first. Details: `scripts/AGENTS.md`.
 

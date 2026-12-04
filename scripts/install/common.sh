@@ -10,6 +10,7 @@ SELECTED_OMZ_PLUGINS="history git sudo"
 SELECTED_CONFIG_FILES="00-os.zsh brew.zsh aliases.zsh exports.zsh history.zsh zsh-plugins.zsh git.zsh"
 BREW_DEPS=""
 INSTALL_SDKMAN=false
+INSTALL_CLAUDE_STATUSLINE=false
 SUMMARY_SUCCESS=()
 SUMMARY_FAILED=()
 

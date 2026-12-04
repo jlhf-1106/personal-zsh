@@ -18,6 +18,53 @@ setup_starship() {
     fi
 }
 
+# Claude Code status line: deploys the script to ~/.claude and points
+# statusLine in ~/.claude/settings.json at it, keeping every other setting.
+setup_claude_statusline() {
+    [ "$INSTALL_CLAUDE_STATUSLINE" = true ] || return 0
+    echo "🤖 Setting up Claude Code status line..."
+    local CLAUDE_DIR="$HOME/.claude"
+    local SCRIPT="$CLAUDE_DIR/statusline-command.sh"
+    local SETTINGS="$CLAUDE_DIR/settings.json"
+    mkdir -p "$CLAUDE_DIR"
+
+    if ! cp "$REPO_DIR/config/claude/statusline-command.sh" "$SCRIPT"; then
+        SUMMARY_FAILED+=("Claude Code Status Line (copy failed)")
+        return 1
+    fi
+    chmod +x "$SCRIPT"
+
+    if ! command -v jq &> /dev/null; then
+        log_warn "jq not found; add statusLine to $SETTINGS manually."
+        SUMMARY_FAILED+=("Claude Code Status Line (jq missing, settings.json not updated)")
+        return 1
+    fi
+
+    local CURRENT='{}'
+    if [[ -s "$SETTINGS" ]]; then
+        # Never rewrite a settings file we cannot parse.
+        if ! jq -e 'type == "object"' "$SETTINGS" &> /dev/null; then
+            log_warn "$SETTINGS is not a JSON object; left untouched."
+            SUMMARY_FAILED+=("Claude Code Status Line (invalid settings.json)")
+            return 1
+        fi
+        local BACKUP_DIR="$CONFIG_DEST/backups"
+        mkdir -p "$BACKUP_DIR"
+        cp "$SETTINGS" "$BACKUP_DIR/claude-settings.json.bak.$(date +%Y%m%d_%H%M%S)"
+        CURRENT=$(cat "$SETTINGS")
+    fi
+
+    local TMP="$SETTINGS.tmp.$$"
+    if printf '%s' "$CURRENT" | jq --arg cmd "bash $SCRIPT" \
+        '.statusLine = {type: "command", command: $cmd}' > "$TMP" && mv "$TMP" "$SETTINGS"; then
+        SUMMARY_SUCCESS+=("Claude Code Status Line")
+    else
+        rm -f "$TMP"
+        SUMMARY_FAILED+=("Claude Code Status Line (settings.json update failed)")
+        return 1
+    fi
+}
+
 copy_modular_configs() {
     echo "⚙️  Copying selected configurations..."
     # Remove old config files only: backups/ must survive a reinstall.
