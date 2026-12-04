@@ -40,7 +40,8 @@ setup_claude_statusline() {
         return 1
     fi
 
-    local CURRENT='{}'
+    # jq reads the existing file, or starts from null (-n) when there is none.
+    local JQ_IN=(-n)
     if [[ -s "$SETTINGS" ]]; then
         # Never rewrite a settings file we cannot parse.
         if ! jq -e 'type == "object"' "$SETTINGS" &> /dev/null; then
@@ -51,12 +52,13 @@ setup_claude_statusline() {
         local BACKUP_DIR="$CONFIG_DEST/backups"
         mkdir -p "$BACKUP_DIR"
         cp "$SETTINGS" "$BACKUP_DIR/claude-settings.json.bak.$(date +%Y%m%d_%H%M%S)"
-        CURRENT=$(cat "$SETTINGS")
+        JQ_IN=("$SETTINGS")
     fi
 
+    # The command goes through a shell, so quote the path ($HOME may contain spaces).
     local TMP="$SETTINGS.tmp.$$"
-    if printf '%s' "$CURRENT" | jq --arg cmd "bash $SCRIPT" \
-        '.statusLine = {type: "command", command: $cmd}' > "$TMP" && mv "$TMP" "$SETTINGS"; then
+    if jq --arg cmd "bash \"$SCRIPT\"" '.statusLine = {type: "command", command: $cmd}' \
+        "${JQ_IN[@]}" > "$TMP" && mv "$TMP" "$SETTINGS"; then
         SUMMARY_SUCCESS+=("Claude Code Status Line")
     else
         rm -f "$TMP"

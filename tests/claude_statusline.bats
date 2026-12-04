@@ -19,7 +19,7 @@ setup() {
 }
 
 teardown() {
-    rm -rf "$MOCK_BIN_DIR" "$HOME"
+    rm -rf "$MOCK_BIN_DIR" "$HOME" "$BATS_TMPDIR/home" "$BATS_TMPDIR/home with space"
 }
 
 SCRIPT_REL="config/claude/statusline-command.sh"
@@ -34,13 +34,89 @@ SCRIPT_REL="config/claude/statusline-command.sh"
     assert_success
 }
 
+# run_statusline <json>: feed the JSON to the script (env such as COLUMNS/HOME/LC_ALL is inherited)
+run_statusline() {
+    run bash -c 'printf "%s" "$1" | bash "$2"' _ "$1" "$REPO_DIR/$SCRIPT_REL"
+}
+
+usage_json() { # <percentage>
+    printf '{"cwd":"/tmp","model":{"display_name":"Opus"},"rate_limits":{"five_hour":{"used_percentage":%s}}}' "$1"
+}
+
 @test "statusline script renders model and 5h usage bar" {
     command -v jq &>/dev/null || skip "jq not installed"
-    run bash -c "echo '{\"cwd\":\"/tmp\",\"model\":{\"display_name\":\"Opus\"},\"rate_limits\":{\"five_hour\":{\"used_percentage\":42}}}' | COLUMNS=120 bash '$REPO_DIR/$SCRIPT_REL' 2>&1"
+    COLUMNS=120 run_statusline "$(usage_json 42)"
     assert_success
     assert_output --partial "Opus"
     assert_output --partial "5h ████▒▒▒▒▒▒ 42%"
+}
+
+@test "statusline script does not touch /dev/tty errors when no width is available" {
+    command -v jq &>/dev/null || skip "jq not installed"
+    unset COLUMNS
+    run_statusline "$(usage_json 42)"
+    assert_success
+    assert_output --partial "Opus"
     refute_output --partial "/dev/tty"
+    refute_output --partial "Device not configured"
+}
+
+@test "statusline script rounds and clamps the 5h usage" {
+    command -v jq &>/dev/null || skip "jq not installed"
+    local pair
+    for pair in "42.8:43" "0.4:0" "250:100" "-5:0"; do
+        COLUMNS=120 run_statusline "$(usage_json "${pair%%:*}")"
+        assert_success
+        assert_output --partial " ${pair##*:}%"
+    done
+}
+
+@test "statusline script ignores a non-numeric 5h usage" {
+    command -v jq &>/dev/null || skip "jq not installed"
+    run_statusline "$(usage_json '"abc"')"
+    assert_success
+    assert_output --partial "Opus"
+    refute_output --partial "5h"
+}
+
+@test "statusline script rounds the 5h usage under a comma-decimal locale" {
+    command -v jq &>/dev/null || skip "jq not installed"
+    locale -a | grep -qiE '^de_DE\.utf-?8$' || skip "de_DE.UTF-8 locale not installed"
+    LC_ALL=de_DE.UTF-8 COLUMNS=120 run_statusline "$(usage_json 42.8)"
+    assert_success
+    assert_output --partial " 43%"
+    refute_output --partial "printf"
+}
+
+@test "statusline script takes its glyphs from starship.toml" {
+    command -v jq &>/dev/null || skip "jq not installed"
+    local arrow=$'\xee\x82\xb0'    # U+E0B0, defined in starship.toml
+    COLUMNS=120 run_statusline "$(usage_json 42)"
+    assert_success
+    refute_output --partial "$arrow"
+
+    mkdir -p "$HOME/.config"
+    cp "$REPO_DIR/config/starship.toml" "$HOME/.config/starship.toml"
+    COLUMNS=120 run_statusline "$(usage_json 42)"
+    assert_success
+    assert_output --partial "$arrow"
+}
+
+@test "statusline script shortens deep paths in a repo directly under HOME without a ~/ prefix" {
+    command -v jq &>/dev/null || skip "jq not installed"
+    command -v git &>/dev/null || skip "git not installed"
+    mkdir -p "$HOME"
+    export HOME="$(cd "$HOME" && pwd -P)"   # git reports real paths; /var -> /private/var on macOS
+    mkdir -p "$HOME/myrepo/a/b/c"
+    git init -q "$HOME/myrepo"
+
+    COLUMNS=120 run_statusline '{"cwd":"'"$HOME"'/myrepo/a/b/c","model":{"display_name":"Opus"}}'
+    assert_success
+    assert_output --partial " …/a/b/c "
+    refute_output --partial "~/…"
+
+    COLUMNS=120 run_statusline '{"cwd":"'"$HOME"'/myrepo/a","model":{"display_name":"Opus"}}'
+    assert_output --partial " ~/myrepo/a "
 }
 
 @test "statusline script hides 5h pill when rate_limits is missing" {
@@ -68,7 +144,7 @@ SCRIPT_REL="config/claude/statusline-command.sh"
     assert_success
     assert_file_executable "$HOME/.claude/statusline-command.sh"
     run jq -r '.statusLine.command' "$HOME/.claude/settings.json"
-    assert_output "bash $HOME/.claude/statusline-command.sh"
+    assert_output "bash \"$HOME/.claude/statusline-command.sh\""
 }
 
 @test "setup_claude_statusline keeps other settings and backs up the old file" {
@@ -79,7 +155,7 @@ SCRIPT_REL="config/claude/statusline-command.sh"
     run setup_claude_statusline
     assert_success
     run jq -r '.theme + " " + .statusLine.command' "$HOME/.claude/settings.json"
-    assert_output "dark bash $HOME/.claude/statusline-command.sh"
+    assert_output "dark bash \"$HOME/.claude/statusline-command.sh\""
     run bash -c "ls '$CONFIG_DEST/backups'/claude-settings.json.bak.*"
     assert_success
 }
@@ -93,4 +169,22 @@ SCRIPT_REL="config/claude/statusline-command.sh"
     assert_failure
     run cat "$HOME/.claude/settings.json"
     assert_output "not json"
+}
+
+@test "setup_claude_statusline writes a command that still works when HOME contains spaces" {
+    command -v jq &>/dev/null || skip "jq not installed"
+    export HOME="$BATS_TMPDIR/home with space"
+    export CONFIG_DEST="$HOME/.zsh_config"
+    mkdir -p "$HOME"
+
+    run setup_claude_statusline
+    assert_success
+
+    local cmd
+    cmd=$(jq -r '.statusLine.command' "$HOME/.claude/settings.json")
+    assert_equal "$cmd" "bash \"$HOME/.claude/statusline-command.sh\""
+
+    run bash -c "printf '%s' '{\"cwd\":\"/tmp\",\"model\":{\"display_name\":\"Opus\"}}' | $cmd"
+    assert_success
+    assert_output --partial "Opus"
 }
