@@ -8,6 +8,7 @@ This repository contains a portable, modular Zsh configuration based on **Oh My 
 - **Homebrew Integration**: Automatically installs missing CLI tools using Homebrew for a seamless setup.
 - **Modular Structure**: Configuration is split into specialized subdirectories. Only the configurations for selected features are deployed.
 - **Dynamic Plugin Management**: Automatically generates the Oh My Zsh plugin list based on your preferences.
+- **Locale**: `LANG` is only set to `en_US.UTF-8` when it is unset and that locale exists (`locale -a`), so minimal Linux/WSL shows no locale warnings.
 - **Starship Prompt**: Fast, asynchronous [Starship](https://starship.rs) prompt featuring the powerline-style **Gruvbox Rainbow** preset with contextual segments for OS, directory, Git status, language runtimes, containers, and timestamps.
 - **Claude Code Status Line** (optional): A [Claude Code](https://claude.com/claude-code) status line that mirrors the Starship prompt (OS + user, directory, Git, Node, time) and adds, flush right, a 5-hour usage bar (yellow), the model name (orange) and its effort level (red). See [Claude Code Status Line](#claude-code-status-line).
 - **Antigravity CLI Status Line** (optional): An [Antigravity CLI](https://antigravity.google/docs/cli/statusline) (`agy`) status line with the same Starship Gruvbox Rainbow layout, showing account quota usage (`5h`/`wk` bar, yellow), the model name (orange) and its reasoning effort level (red). See [Antigravity CLI Status Line](#antigravity-cli-status-line).
