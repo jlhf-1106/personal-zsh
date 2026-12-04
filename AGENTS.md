@@ -20,9 +20,7 @@ This file provides core context and guidelines for AI agents (Gemini, Claude, et
 - **Preferences**: Persists preferences in `.zsh_plugins.env` (git-ignored, per machine; never commit it).
 
 ### Claude Code Status Line
-- **Feature** `CLAUDE_STATUSLINE` (optional, adds `jq` via `add_brew_dep`). `setup_claude_statusline` (`config.sh`) copies `config/claude/statusline-command.sh` to `~/.claude/` and sets `statusLine` in `~/.claude/settings.json` with `jq`, keeping other keys; backs up the old file to `~/.zsh_config/backups/`, never rewrites invalid JSON.
-- **Script**: mirrors the Starship segments (glyphs read at runtime from `~/.config/starship.toml`; palette hardcoded, text pure white), then flush right a 5h usage bar (yellow `#dd9b1b`; `rate_limits` only arrives after the first reply, so the last value is cached with its `resets_at` in `~/.cache/claude-statusline/five` and reused until that window resets, else an empty `--%` placeholder), the model (orange `#eb6a1d`) and the effort level from `effort.level` (red `#c22144`; hidden when the payload has none). Right margin `STATUSLINE_MARGIN` (default 6). Runs on every refresh, so keep forks to a minimum (one `jq`, one `awk`, three `git`, plus one `date +%s` only when falling back to the 5h cache) and no slow commands; `node --version` is cached 5 min in `~/.cache/claude-statusline/`. It must run on macOS's Bash 3.2: no `printf '%(…)T'`, and never an extglob `${s//…/}` to strip ANSI codes (seconds on these strings; use the loop). Percentages are rounded in `jq`, never with `printf %.0f` (breaks under comma-decimal locales). Every `jq` path step uses `?` (`.a?.b?`): all fields come from one `jq` call, so one field with an unexpected type must not blank the whole line; `effort` is accepted as `{level}` or a plain string. The installed `statusLine.command` quotes the path because `$HOME` may contain spaces.
-- **Tests**: `tests/claude_statusline.bats`.
+- Details in `config/claude/AGENTS.md` (loaded when working under `config/claude/`). Tests: `tests/claude_statusline.bats`.
 
 ### PATH Migration
 - **Manual only**: `scripts/migrate_path.sh` is run by hand from the repo, never at shell startup: moved lines lose variables defined earlier in `.zshrc` and lose PATH priority (macOS `path_helper` and `brew shellenv` run after `.zshenv`), so the user must review the dry run first. Details: `scripts/AGENTS.md`.
@@ -53,11 +51,8 @@ This file provides core context and guidelines for AI agents (Gemini, Claude, et
 - Esc Esc (prepend/remove `sudo`) comes from the OMZ `sudo` plugin, always enabled in `common.sh`. Do not bind plain keys like space.
 
 ## Agent Guidelines (all tools)
-- **Search first**: Look for the relevant modular file in `config/` before suggesting changes.
 - **Source of truth**: `zshrc.template` is the source of truth for the linked `~/.zshrc`.
 - **Verification**: Check shell syntax with `zsh -n <file>` (or `bash -n` for `.sh` scripts) and run the Bats suite with `pnpm test`. CI (`.github/workflows/test.yml`) runs the same syntax checks and the full suite on Ubuntu, macOS and WSL, Node 22, for every PR.
-- **Snippets**: Be mindful of the modular nature of the config when providing code snippets.
-- **Paths**: Use absolute paths or paths relative to the project root when suggesting commands.
 
 ## AI Agent Configuration
 
@@ -66,22 +61,15 @@ This file provides core context and guidelines for AI agents (Gemini, Claude, et
 | Path | Purpose | Used by |
 | --- | --- | --- |
 | `AGENTS.md` | Shared project instructions | Codex, Antigravity, Cursor, GitHub Copilot, Windsurf, Zed, Jules, Amp, Aider, etc. |
-| `CLAUDE.md` | Imports `AGENTS.md` via `@AGENTS.md` (+ Claude-only notes) | Claude Code |
+| `CLAUDE.md` | Imports `AGENTS.md` and `.agents/rules/*.md` via `@` (+ Claude-only notes) | Claude Code |
+| `.agents/rules/` | Shared project rules (`ponytail.md`, `readme.md`; `trigger: always_on`) | Antigravity (native), Claude Code (via `CLAUDE.md`) |
+| `config/claude/AGENTS.md`, `config/claude/CLAUDE.md` | Status line details; `CLAUDE.md` imports `@AGENTS.md`, loaded only under `config/claude/` | All tools / Claude Code |
 | `scripts/AGENTS.md`, `scripts/CLAUDE.md` | Details for `scripts/` only (PATH migration); `scripts/CLAUDE.md` imports `@AGENTS.md`, loaded only when working under `scripts/` | All tools / Claude Code |
-| `.gemini/settings.json` | Sets `context.fileName` to `AGENTS.md` | Gemini CLI |
-| `.agents/skills/<name>/SKILL.md` | Shared [Agent Skills](https://agentskills.io) | Antigravity, Codex, Gemini CLI, Cursor, Copilot |
-| `.claude/skills` | Symlink to `../.agents/skills` | Claude Code |
-| `.agents/rules/`, `.agents/workflows/` | Optional Antigravity-only rules/workflows (create only if needed) | Antigravity |
-| `skills-lock.json` | Lockfile for skills installed with the `skills` CLI | `npx skills` |
 | `package.json` → `@caveman-ai/cli` | Dev-only Caveman CLI: `pnpm caveman <agent>` wraps an agent with local context compression (Node 22.13+) | Claude Code, Codex, Gemini CLI, Aider, OpenCode, … |
 
-- **Installed skills**: `caveman`, `ponytail` (+ `ponytail-audit`, `ponytail-debt`, `ponytail-gain`, `ponytail-help`, `ponytail-review`).
-- **Project skill** `board-sync` (`.agents/skills/board-sync/`): moves board tickets through the columns (`scripts/move.sh`) and reads/sets the org's native **Priority** issue field (`scripts/priority.sh`; Urgent > High > Medium > Low, never labels). Pick work by priority with `priority.sh list ready`. Every issue/PR gets one type label (`bug`, `enhancement`, `documentation`, `performance`, `refactor`, `tests`, `ci`, `chore`, matching the commit prefix); reuse existing labels, create one only when none fits, and the PR mirrors its issue's labels.
-- **Installing third-party skills**: `npx skills add <owner/repo> --skill '*' --agent antigravity` writes to `.agents/skills/` and records the source in `skills-lock.json`; update with `npx skills update -p`.
-- **Scope**: Ponytail, caveman and the Caveman CLI are tooling for *developing this repo*. They are not installer features: never add them to `install.sh`, `scripts/install/` or `config/`.
-- **Adding a skill**: Create `.agents/skills/<name>/SKILL.md` (YAML frontmatter with `name` and `description`). It becomes available to every tool above automatically.
-- **Do not add** a `GEMINI.md`: Antigravity reads both `GEMINI.md` and `AGENTS.md`, so it would load duplicated context.
-- **Local settings** (`.claude/settings.local.json`, `CLAUDE.local.md`, `.gemini/.env`) are git-ignored.
+- **Skills**: none at project level; `caveman`, `ponytail*` and `board-sync` are user-level (`~/.claude/skills`, `~/.agents/skills`, `~/.gemini/config/skills`). Do not add project skills that duplicate them.
+- **Scope**: The Caveman CLI is tooling for *developing this repo*. It is not an installer feature: never add it to `install.sh`, `scripts/install/` or `config/`.
+- **Local settings** (`.claude/settings.local.json`, `CLAUDE.local.md`) are git-ignored.
 
 ## Agent Mandates
 

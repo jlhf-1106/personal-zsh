@@ -1,10 +1,11 @@
 # CLAUDE.md
 
-The shared, tool-agnostic agent instructions for this project live in `AGENTS.md`.
-Claude Code does not read `AGENTS.md` natively, so it is imported here:
+The shared, tool-agnostic agent instructions for this project live in `AGENTS.md`, and shared project rules live in `.agents/rules/`.
+Claude Code does not read them natively, so they are imported here:
 
 @AGENTS.md
+@.agents/rules/ponytail.md
+@.agents/rules/readme.md
 
 ## Claude Code specifics
-- Shared skills are exposed through `.claude/skills` (a symlink to `.agents/skills/`).
 - Put personal, machine-local settings in `.claude/settings.local.json` (git-ignored); do not commit them.
