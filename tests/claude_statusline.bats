@@ -200,14 +200,25 @@ usage_json() { # <percentage>
 @test "setup_claude_statusline keeps other settings and backs up the old file" {
     command -v jq &>/dev/null || skip "jq not installed"
     mkdir -p "$HOME/.claude"
-    echo '{"theme":"dark","statusLine":{"type":"command","command":"old"}}' > "$HOME/.claude/settings.json"
+    echo '{"theme":"dark","statusLine":{"type":"command","command":"old","padding":1}}' > "$HOME/.claude/settings.json"
 
     run setup_claude_statusline
     assert_success
-    run jq -r '.theme + " " + .statusLine.command' "$HOME/.claude/settings.json"
-    assert_output "dark bash \"$HOME/.claude/statusline-command.sh\""
+    run jq -r '.theme + "|" + (.statusLine.padding|tostring) + "|" + .statusLine.command' "$HOME/.claude/settings.json"
+    assert_output "dark|1|bash \"$HOME/.claude/statusline-command.sh\""
     run bash -c "ls '$CONFIG_DEST/backups'/claude-settings.json.bak.*"
     assert_success
+}
+
+@test "setup_claude_statusline preserves 600 permissions on an existing settings.json" {
+    command -v jq &>/dev/null || skip "jq not installed"
+    mkdir -p "$HOME/.claude"
+    echo '{"theme":"dark"}' > "$HOME/.claude/settings.json"
+    chmod 600 "$HOME/.claude/settings.json"
+
+    run setup_claude_statusline
+    assert_success
+    assert_file_permission 600 "$HOME/.claude/settings.json"
 }
 
 @test "setup_claude_statusline leaves invalid settings.json untouched" {

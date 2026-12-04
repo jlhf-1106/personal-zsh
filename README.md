@@ -29,7 +29,7 @@ Some features pull in another tool automatically:
 
 When enabled, the installer:
 - Copies `config/claude/statusline-command.sh` to `~/.claude/statusline-command.sh`.
-- Sets `statusLine` in `~/.claude/settings.json` to run it, keeping every other setting. The previous file is backed up to `~/.zsh_config/backups/claude-settings.json.bak.<timestamp>`. An invalid `settings.json` is left untouched.
+- Merges `type` and `command` into `statusLine` in `~/.claude/settings.json`, keeping every other setting and existing `statusLine` options (such as `padding`). The previous file is backed up to `~/.zsh_config/backups/claude-settings.json.bak.<timestamp>`. An invalid `settings.json` is left untouched.
 
 The line shows the Starship segments on the left, then a `5h ████▒▒▒▒▒▒ 42%` usage bar, the model name and the effort level (`low` to `max`), joined with powerline arrows at the right edge. The effort pill only appears for models that support an effort level. Glyphs are read at runtime from `~/.config/starship.toml`, so a Nerd Font is required. Claude Code only reports rate limits after the first reply of a session, so a new session shows the last known value (cached until its 5h window resets) or an empty `5h ▒▒▒▒▒▒▒▒▒▒ --%` placeholder. If the right end gets cut off, raise the margin with `export STATUSLINE_MARGIN=8` (default `6`) before starting Claude Code.
 

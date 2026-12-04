@@ -152,9 +152,35 @@ quota_json() { # <remaining_fraction>
     run_statusline "$no_quota"
     assert_output --partial "wk ████▒▒▒▒▒▒ 42%"
 
-    printf 'wk 42 %s' $(( $(date +%s) - 10 )) > "$HOME/.cache/antigravity-statusline/quota"
+    printf 'gemini wk 42 %s' $(( $(date +%s) - 10 )) > "$HOME/.cache/antigravity-statusline/quota"
     run_statusline "$no_quota"
     assert_output --partial "qt ▒▒▒▒▒▒▒▒▒▒ --%"
+}
+
+@test "antigravity statusline scopes cached quota by model family" {
+    command -v jq &>/dev/null || skip "jq not installed"
+    run_statusline "$(quota_json 0.58)"
+    assert_output --partial "wk ████▒▒▒▒▒▒ 42%"
+
+    run_statusline '{"cwd":"/tmp","model":{"display_name":"Claude Sonnet"},"terminal_width":120}'
+    assert_success
+    assert_output --partial "qt ▒▒▒▒▒▒▒▒▒▒ --%"
+
+    run_statusline '{"cwd":"/tmp","model":{"display_name":"Gemini 4 Argon"},"terminal_width":120}'
+    assert_success
+    assert_output --partial "wk ████▒▒▒▒▒▒ 42%"
+}
+
+@test "antigravity statusline skips rewriting quota cache when unchanged" {
+    command -v jq &>/dev/null || skip "jq not installed"
+    local payload='{"cwd":"/tmp","model":{"display_name":"Gemini 4 Argon"},"quota":{"gemini-weekly":{"remaining_fraction":0.58,"reset_time":"2099-01-01T00:00:00Z"}},"terminal_width":120}'
+    run_statusline "$payload"
+    assert_success
+
+    touch -t 202001010000 "$HOME/.cache/antigravity-statusline/quota"
+    run_statusline "$payload"
+    assert_success
+    [ -n "$(find "$HOME/.cache/antigravity-statusline/quota" -mmin +60 2>/dev/null)" ]
 }
 
 # ═══════════════════════════════════════════════════════
@@ -185,6 +211,7 @@ quota_json() { # <remaining_fraction>
 
     run setup_antigravity_statusline
     assert_success
+    assert_file_permission 600 "$HOME/.gemini/antigravity-cli/settings.json"
     run jq -r '[.theme, (.statusLine.padding|tostring), (.statusLine.stack_with_default|tostring), .statusLine.command] | join("|")' "$HOME/.gemini/antigravity-cli/settings.json"
     assert_output "dark|1|true|bash \"$HOME/.gemini/antigravity-cli/statusline.sh\""
     run bash -c "ls '$CONFIG_DEST/backups'/antigravity-settings.json.bak.*"

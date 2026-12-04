@@ -57,17 +57,23 @@ _setup_cli_statusline() {
         fi
         local BACKUP_DIR="$CONFIG_DEST/backups"
         mkdir -p "$BACKUP_DIR"
-        cp "$SETTINGS" "$BACKUP_DIR/${BACKUP_PREFIX}.bak.$(date +%Y%m%d_%H%M%S)"
+        cp -p "$SETTINGS" "$BACKUP_DIR/${BACKUP_PREFIX}.bak.$(date +%Y%m%d_%H%M%S)"
         JQ_IN=("$SETTINGS")
     fi
 
     # The command goes through a shell, so quote the path ($HOME may contain spaces).
     # Keep existing statusLine object keys (e.g. padding, stack_with_default) when present.
+    # Enforce target mode or preserve existing permissions on $TMP before mv so there is no readable window.
     local TMP="$SETTINGS.tmp.$$"
-    if jq --arg cmd "bash \"$SCRIPT\"" \
+    local PREP_OK=true
+    if [ -n "$SETTINGS_MODE" ]; then
+        (umask 077 && : > "$TMP") && chmod "$SETTINGS_MODE" "$TMP" || PREP_OK=false
+    elif [ -f "$SETTINGS" ]; then
+        cp -p "$SETTINGS" "$TMP" || PREP_OK=false
+    fi
+    if [ "$PREP_OK" = true ] && jq --arg cmd "bash \"$SCRIPT\"" \
         '.statusLine = ((.statusLine | if type == "object" then . else {} end) + {type: "command", command: $cmd})' \
         "${JQ_IN[@]}" > "$TMP" && mv "$TMP" "$SETTINGS"; then
-        [ -n "$SETTINGS_MODE" ] && chmod "$SETTINGS_MODE" "$SETTINGS"
         SUMMARY_SUCCESS+=("$LABEL")
     else
         rm -f "$TMP"

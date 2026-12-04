@@ -3,13 +3,14 @@
 # All Nerd Font glyphs (caps, separators, OS/branch/node/clock icons) are read at
 # runtime from ~/.config/starship.toml, so they always match the prompt.
 # Segments: os+user | directory | git branch+status | node | time, then quota, model and effort pills.
+# shortcut: Starship segments and right-alignment are duplicated from config/claude/statusline-command.sh to keep single-file deploys; extract a shared helper when a third CLI status line is added or both diverge.
 SEP=$'\x1f'
 
 # One jq call: cwd, model (trailing "(Effort)" stripped when model.effort is present),
 # active quota bucket label + used% (rounded, clamped to 0..100 in jq so it never depends on
-# the locale's decimal separator), terminal width, effort level and quota reset epoch.
+# the locale's decimal separator), terminal width, effort level, quota reset epoch and model family.
 # Fields are joined with SEP (never whitespace).
-IFS=$SEP read -r cwd model q_label q_pct cols effort q_reset < <(jq -r '
+IFS=$SEP read -r cwd model q_label q_pct cols effort q_reset q_fam < <(jq -r '
   def qrank:
     (.key | ascii_downcase) as $k |
     [ (if ($k | test("5h")) then 0
@@ -33,13 +34,14 @@ IFS=$SEP read -r cwd model q_label q_pct cols effort q_reset < <(jq -r '
    then ($raw_model | sub("\\s*\\(" + $eff + "\\)$"; ""; "i"))
    else $raw_model end) as $model |
   ($raw_model | ascii_downcase) as $ml |
+  (if ($ml | test("claude")) then "claude"
+   elif ($ml | test("gemini")) then "gemini"
+   else "any" end) as $fam |
   ((.quota? | objects | to_entries
     | map(select((.value | type == "object")
                  and ((.value.disabled? // false) | not)
                  and (((.value.remaining_fraction? | tonumber?) // null) != null)))) // []) as $qall |
-  (if ($ml | test("claude")) then ($qall | map(select(.key | ascii_downcase | test("claude"))))
-   elif ($ml | test("gemini")) then ($qall | map(select(.key | ascii_downcase | test("gemini"))))
-   else [] end) as $qfam |
+  (if $fam != "any" then ($qall | map(select(.key | ascii_downcase | test($fam)))) else [] end) as $qfam |
   ((if ($qfam | length) > 0 then $qfam else $qall end) | sort_by(qrank) | first) as $q |
   [ ((.workspace?.current_dir? | strings) // (.cwd? | strings) // ""),
     $model,
@@ -51,12 +53,14 @@ IFS=$SEP read -r cwd model q_label q_pct cols effort q_reset < <(jq -r '
     ((.terminal_width? // .terminal?.width? // .width? // .columns? // "") | tostring),
     $eff,
     (if $q != null then
-      (if (($q.value.reset_in_seconds? | tonumber?) // 0) > 0 then
-         ((now + ($q.value.reset_in_seconds | tonumber)) | floor | tostring)
-       elif (($q.value.reset_time? | type) == "string") then
-         (($q.value.reset_time | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601? | floor | tostring) // "")
-       else "" end)
-     else "" end)
+      (((if (($q.value.reset_time? | type) == "string")
+         then ($q.value.reset_time | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601? | floor | tostring)
+         else empty end) //
+        (if (($q.value.reset_in_seconds? | tonumber?) // 0) > 0
+         then ((now + ($q.value.reset_in_seconds | tonumber)) | floor | tostring)
+         else empty end)) // "")
+     else "" end),
+    $fam
   ] | join("\u001f")' 2>/dev/null)
 [ -z "$cwd" ] && cwd=$PWD
 
@@ -205,15 +209,30 @@ out+="${RESET}${FG_bg1}${CAP_R} ${RESET}"
 # right-side group: quota usage (yellow), model (orange), effort (red), joined Starship-style with left-pointing arrows
 ARROW_L=$'\xee\x82\xb2'   # U+E0B2 powerline left arrow
 segs=()   # "color|text" in left-to-right order
-# Cache the last quota value with its reset epoch so a fresh render before quota loads still shows it;
-# ignore the cache once that quota window has reset.
+# Cache the last quota value per model family with its reset epoch so a fresh render before
+# quota loads still shows it without rewriting disk on every unchanged refresh; ignore once reset.
 quota_cache="$cache_dir/quota"
 if [ -n "$q_pct" ]; then
-  [ -d "$cache_dir" ] || mkdir -p "$cache_dir" 2>/dev/null
-  printf '%s %s %s' "$q_label" "$q_pct" "$q_reset" > "$quota_cache" 2>/dev/null
+  need_write=1
+  if [ -s "$quota_cache" ]; then
+    IFS=' ' read -r c_fam c_label c_pct c_reset < "$quota_cache"
+    if [ "$c_fam" = "$q_fam" ] && [ "$c_label" = "$q_label" ] && [ "$c_pct" = "$q_pct" ]; then
+      if [ "$c_reset" = "$q_reset" ]; then
+        need_write=0
+      elif [[ "$c_reset" =~ ^[0-9]+$ && "$q_reset" =~ ^[0-9]+$ ]]; then
+        diff=$(( q_reset - c_reset ))
+        [ "$diff" -lt 0 ] && diff=$(( -diff ))
+        [ "$diff" -le 60 ] && need_write=0
+      fi
+    fi
+  fi
+  if [ "$need_write" = 1 ]; then
+    [ -d "$cache_dir" ] || mkdir -p "$cache_dir" 2>/dev/null
+    printf '%s %s %s %s' "$q_fam" "$q_label" "$q_pct" "$q_reset" > "$quota_cache" 2>/dev/null
+  fi
 elif [ -s "$quota_cache" ]; then
-  read -r c_label c_pct c_reset < "$quota_cache"
-  if [[ -n "$c_label" && "$c_pct" =~ ^[0-9]+$ && "$c_reset" =~ ^[0-9]+$ && "$c_reset" -gt "$(date +%s)" ]]; then
+  IFS=' ' read -r c_fam c_label c_pct c_reset < "$quota_cache"
+  if [[ "$c_fam" == "$q_fam" && -n "$c_label" && "$c_pct" =~ ^[0-9]+$ && "$c_reset" =~ ^[0-9]+$ && "$c_reset" -gt "$(date +%s)" ]]; then
     q_label=$c_label
     q_pct=$c_pct
   fi
