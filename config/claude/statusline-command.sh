@@ -7,13 +7,14 @@ SEP=$'\x1f'
 
 # One jq call: cwd, model, effort level (only sent for models that support it), 5h usage (rounded, clamped to 0..100 in jq so it never depends on the
 # locale's decimal separator) and terminal width. Fields are joined with SEP (never whitespace).
-IFS=$SEP read -r cwd model five cols effort < <(jq -r '
+IFS=$SEP read -r cwd model five cols effort resets < <(jq -r '
   [ (.workspace?.current_dir? // .cwd? // ""),
     (.model?.display_name? // ""),
     ((.rate_limits?.five_hour?.used_percentage? | tonumber? | round
       | if . > 100 then 100 elif . < 0 then 0 else . end | tostring) // ""),
     ((.terminal?.width? // .terminal_width // .width // .columns // "") | tostring),
-    ((.effort?.level? // (.effort? | strings) // "") | tostring)
+    ((.effort?.level? // (.effort? | strings) // "") | tostring),
+    ((.rate_limits?.five_hour?.resets_at? | tonumber? | floor | tostring) // "")
   ] | join("\u001f")' 2>/dev/null)
 [ -z "$cwd" ] && cwd=$PWD
 
@@ -162,6 +163,16 @@ out+="${RESET}${FG_bg1}${CAP_R} ${RESET}"
 # right-side group: 5h usage (yellow), model (orange), effort (red), joined Starship-style with left-pointing arrows
 ARROW_L=$'\xee\x82\xb2'   # U+E0B2 powerline left arrow
 segs=()   # "color|text" in left-to-right order
+# Claude Code only sends rate_limits after the first API response. Cache the last value (with its reset time) so a new
+# session shows it right away; ignore it once that 5h window has reset.
+five_cache="$HOME/.cache/claude-statusline/five"
+if [ -n "$five" ]; then
+  [ -d "${five_cache%/*}" ] || mkdir -p "${five_cache%/*}" 2>/dev/null
+  printf '%s %s' "$five" "$resets" > "$five_cache" 2>/dev/null
+elif [ -s "$five_cache" ]; then
+  read -r c_pct c_reset < "$five_cache"
+  if [[ "$c_pct" =~ ^[0-9]+$ && "$c_reset" =~ ^[0-9]+$ && "$c_reset" -gt "$(date +%s)" ]]; then five=$c_pct; fi
+fi
 if [ -n "$five" ]; then
   pct=$five
   filled=$(( (pct + 5) / 10 ))   # 10-cell bar, rounded
@@ -170,6 +181,9 @@ if [ -n "$five" ]; then
     if [ "$k" -lt "$filled" ]; then bar+=$'\xe2\x96\x88'; else bar+=$'\xe2\x96\x92'; fi   # █ / ▒
   done
   segs+=("yellow|5h ${bar} ${pct}%")
+else
+  # no usage data yet (before the first API response): empty bar placeholder
+  segs+=("yellow|5h ▒▒▒▒▒▒▒▒▒▒ --%")
 fi
 [ -n "$model" ] && segs+=("pill_orange|$model")
 [ -n "$effort" ] && segs+=("red|$effort")

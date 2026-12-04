@@ -77,7 +77,7 @@ usage_json() { # <percentage>
     assert_success
     assert_output --partial " /tmp "
     assert_output --partial " xhigh "
-    refute_output --partial "5h"
+    assert_output --partial "5h ▒▒▒▒▒▒▒▒▒▒ --%"
 }
 
 @test "statusline script hides the effort pill when the payload has no effort" {
@@ -113,7 +113,7 @@ usage_json() { # <percentage>
     run_statusline "$(usage_json '"abc"')"
     assert_success
     assert_output --partial "Opus"
-    refute_output --partial "5h"
+    assert_output --partial "5h ▒▒▒▒▒▒▒▒▒▒ --%"
 }
 
 @test "statusline script rounds the 5h usage under a comma-decimal locale" {
@@ -156,12 +156,25 @@ usage_json() { # <percentage>
     assert_output --partial " ~/myrepo/a "
 }
 
-@test "statusline script hides 5h pill when rate_limits is missing" {
+@test "statusline script shows an empty 5h placeholder when rate_limits is missing and nothing is cached" {
     command -v jq &>/dev/null || skip "jq not installed"
     run bash -c "echo '{\"cwd\":\"/tmp\",\"model\":{\"display_name\":\"Opus\"}}' | bash '$REPO_DIR/$SCRIPT_REL' 2>&1"
     assert_success
     assert_output --partial "Opus"
-    refute_output --partial "5h"
+    assert_output --partial "5h ▒▒▒▒▒▒▒▒▒▒ --%"
+}
+
+@test "statusline script reuses the cached 5h usage until its window resets" {
+    command -v jq &>/dev/null || skip "jq not installed"
+    local json='{"cwd":"/tmp","model":{"display_name":"Opus"}}'
+    local future=$(( $(date +%s) + 3600 ))
+    COLUMNS=120 run_statusline '{"cwd":"/tmp","model":{"display_name":"Opus"},"rate_limits":{"five_hour":{"used_percentage":42,"resets_at":'"$future"'}}}'
+    assert_output --partial "5h ████▒▒▒▒▒▒ 42%"
+    COLUMNS=120 run_statusline "$json"
+    assert_output --partial "5h ████▒▒▒▒▒▒ 42%"
+    printf '42 %s' $(( $(date +%s) - 10 )) > "$HOME/.cache/claude-statusline/five"
+    COLUMNS=120 run_statusline "$json"
+    assert_output --partial "5h ▒▒▒▒▒▒▒▒▒▒ --%"
 }
 
 # ═══════════════════════════════════════════════════════
