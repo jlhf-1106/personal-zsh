@@ -19,8 +19,9 @@ This file provides core context and guidelines for AI agents (Gemini, Claude, et
     - `config.sh`: Deployment of Starship configuration, modular configs, and fonts. `generate_zshrc` always moves the old `~/.zshrc` (file or symlink) to `~/.zsh_config/backups/` first; `setup_starship` does the same for a `~/.config/starship.toml` that differs from the repo's.
 - **Preferences**: Persists preferences in `.zsh_plugins.env` (git-ignored, per machine; never commit it).
 
-### Claude Code Status Line
-- Details in `config/claude/AGENTS.md` (loaded when working under `config/claude/`). Tests: `tests/claude_statusline.bats`.
+### Claude Code & Antigravity CLI Status Lines
+- **Claude Code**: Details in `config/claude/AGENTS.md` (loaded when working under `config/claude/`). Tests: `tests/claude_statusline.bats`.
+- **Antigravity CLI (`agy`)**: Details in `config/antigravity/AGENTS.md` (loaded when working under `config/antigravity/`). Tests: `tests/antigravity_statusline.bats`. Both installers share `_setup_cli_statusline` in `scripts/install/config.sh`.
 
 ### PATH Migration
 - **Manual only**: `scripts/migrate_path.sh` is run by hand from the repo, never at shell startup: moved lines lose variables defined earlier in `.zshrc` and lose PATH priority (macOS `path_helper` and `brew shellenv` run after `.zshenv`), so the user must review the dry run first. Details: `scripts/AGENTS.md`.
@@ -63,7 +64,8 @@ This file provides core context and guidelines for AI agents (Gemini, Claude, et
 | `AGENTS.md` | Shared project instructions | Codex, Antigravity, Cursor, GitHub Copilot, Windsurf, Zed, Jules, Amp, Aider, etc. |
 | `CLAUDE.md` | Imports `AGENTS.md` and `.agents/rules/*.md` via `@` (+ Claude-only notes) | Claude Code |
 | `.agents/rules/` | Shared project rules (`ponytail.md`, `readme.md`; `trigger: always_on`) | Antigravity (native), Claude Code (via `CLAUDE.md`) |
-| `config/claude/AGENTS.md`, `config/claude/CLAUDE.md` | Status line details; `CLAUDE.md` imports `@AGENTS.md`, loaded only under `config/claude/` | All tools / Claude Code |
+| `config/claude/AGENTS.md`, `config/claude/CLAUDE.md` | Claude status line details; `CLAUDE.md` imports `@AGENTS.md`, loaded only under `config/claude/` | All tools / Claude Code |
+| `config/antigravity/AGENTS.md`, `config/antigravity/CLAUDE.md` | Antigravity CLI status line details; `CLAUDE.md` imports `@AGENTS.md`, loaded only under `config/antigravity/` | All tools / Claude Code |
 | `scripts/AGENTS.md`, `scripts/CLAUDE.md` | Details for `scripts/` only (PATH migration); `scripts/CLAUDE.md` imports `@AGENTS.md`, loaded only when working under `scripts/` | All tools / Claude Code |
 | `package.json` → `@caveman-ai/cli` | Dev-only Caveman CLI: `pnpm caveman <agent>` wraps an agent with local context compression (Node 22.13+) | Claude Code, Codex, Gemini CLI, Aider, OpenCode, … |
 

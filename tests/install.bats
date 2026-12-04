@@ -36,6 +36,7 @@ setup() {
     export ENABLE_WD=false
     export ENABLE_GIT_LFS=false
     export ENABLE_CLAUDE_STATUSLINE=false
+    export ENABLE_ANTIGRAVITY_STATUSLINE=false
 
     run ./install.sh --dry-run
     assert_success

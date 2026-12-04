@@ -10,6 +10,7 @@ This repository contains a portable, modular Zsh configuration based on **Oh My 
 - **Dynamic Plugin Management**: Automatically generates the Oh My Zsh plugin list based on your preferences.
 - **Starship Prompt**: Fast, asynchronous [Starship](https://starship.rs) prompt featuring the powerline-style **Gruvbox Rainbow** preset with contextual segments for OS, directory, Git status, language runtimes, containers, and timestamps.
 - **Claude Code Status Line** (optional): A [Claude Code](https://claude.com/claude-code) status line that mirrors the Starship prompt (OS + user, directory, Git, Node, time) and adds, flush right, a 5-hour usage bar (yellow), the model name (orange) and its effort level (red). See [Claude Code Status Line](#claude-code-status-line).
+- **Antigravity CLI Status Line** (optional): An [Antigravity CLI](https://antigravity.google/docs/cli/statusline) (`agy`) status line with the same Starship Gruvbox Rainbow layout, showing account quota usage (`5h`/`wk` bar, yellow), the model name (orange) and its reasoning effort level (red). See [Antigravity CLI Status Line](#antigravity-cli-status-line).
 - **Java Management**: Integrated [SDKMAN!](https://sdkman.io/) with automatic version switching.
 - **Angular CLI**: Tab completion comes from the Oh My Zsh `ng` plugin, which only calls `ng` when you press Tab (no startup cost).
 - **Utility Tools**: Includes handy utilities like **Extract** (the Oh My Zsh `extract` plugin: one command for `.zip`, `.tar.*`, `.xz`, `.zst`, `.7z`, `.rar`, `.deb` and more) and **Warp Directory (wd)** for quick navigation.
@@ -21,6 +22,7 @@ Some features pull in another tool automatically:
 - **AWS CLI**: Also installs `fzf`, used by the `awsp` profile picker.
 - **Angular CLI**: Installed globally with `pnpm`. If pnpm is not selected or installed, the installer adds it.
 - **Claude Code Status Line**: Also installs `jq`, used by the script and to update `~/.claude/settings.json`.
+- **Antigravity CLI Status Line**: Also installs `jq`, used by the script and to update `~/.gemini/antigravity-cli/settings.json`.
 - **Docker**: When Docker is selected (or already installed), the installer also offers `Docker Compose`.
 
 ## Claude Code Status Line
@@ -30,6 +32,14 @@ When enabled, the installer:
 - Sets `statusLine` in `~/.claude/settings.json` to run it, keeping every other setting. The previous file is backed up to `~/.zsh_config/backups/claude-settings.json.bak.<timestamp>`. An invalid `settings.json` is left untouched.
 
 The line shows the Starship segments on the left, then a `5h ████▒▒▒▒▒▒ 42%` usage bar, the model name and the effort level (`low` to `max`), joined with powerline arrows at the right edge. The effort pill only appears for models that support an effort level. Glyphs are read at runtime from `~/.config/starship.toml`, so a Nerd Font is required. Claude Code only reports rate limits after the first reply of a session, so a new session shows the last known value (cached until its 5h window resets) or an empty `5h ▒▒▒▒▒▒▒▒▒▒ --%` placeholder. If the right end gets cut off, raise the margin with `export STATUSLINE_MARGIN=8` (default `6`) before starting Claude Code.
+
+## Antigravity CLI Status Line
+
+When enabled (`ENABLE_ANTIGRAVITY_STATUSLINE=true`), the installer:
+- Copies `config/antigravity/statusline.sh` to `~/.gemini/antigravity-cli/statusline.sh`.
+- Merges `type` and `command` into `statusLine` in `~/.gemini/antigravity-cli/settings.json` (`chmod 600`), keeping every other setting and existing `statusLine` options (`padding`, `stack_with_default`). The previous file is backed up to `~/.zsh_config/backups/antigravity-settings.json.bak.<timestamp>`. An invalid `settings.json` is left untouched.
+
+The line mirrors the Starship segments on the left, then shows, flush right, a quota usage bar (`5h` or `wk` `████▒▒▒▒▒▒ 12%`, derived from `1 - quota.<bucket>.remaining_fraction`), the model name (with any redundant trailing `(Medium)`/`(High)` suffix stripped when `model.effort` is set) and the effort level (`low` to `max`), joined with powerline arrows. When multiple quota buckets are present, it prefers active buckets matching the current model family and shorter windows (`5h` > `1d` > `wk`), caching the last value in `~/.cache/antigravity-statusline/quota` until its window resets (or showing `qt ▒▒▒▒▒▒▒▒▒▒ --%` when unavailable). If the right end gets cut off, raise the margin with `export STATUSLINE_MARGIN=6` (default `4`) before starting `agy`. You can also activate it directly inside `agy` with `/statusline ~/.gemini/antigravity-cli/statusline.sh`.
 
 ## Java & SDKMAN!
 
@@ -166,6 +176,7 @@ CI uses Node.js 22 (required by the `@caveman-ai/cli` devDependency).
     - `plugins/`: Tool-specific and functional configurations (Brew, Docker, SDKMAN, etc.).
     - `starship.toml`: Starship configuration using the Gruvbox Rainbow preset.
     - `claude/statusline-command.sh`: Optional Claude Code status line (deployed to `~/.claude/`).
+    - `antigravity/statusline.sh`: Optional Antigravity CLI (`agy`) status line (deployed to `~/.gemini/antigravity-cli/`).
 - `AGENTS.md`, `CLAUDE.md`, `.agents/`: AI coding agent configuration (see below).
 
 ## AI Agents
