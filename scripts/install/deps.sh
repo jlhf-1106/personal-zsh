@@ -4,11 +4,14 @@ check_brew() {
     if ! command -v brew &> /dev/null; then
         echo "🍺 Homebrew not found. Attempting to install..."
         /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-        if [ "$IS_MACOS" = true ]; then
-            eval "$(/opt/homebrew/bin/brew shellenv)"
-        else
-            eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
-        fi
+        # Apple Silicon, Intel Mac, Linux: the locations config/plugins/brew.zsh checks.
+        local brew_bin
+        for brew_bin in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+            if [ -x "$brew_bin" ]; then
+                eval "$("$brew_bin" shellenv)"
+                break
+            fi
+        done
     fi
 }
 
@@ -45,6 +48,24 @@ install_omz() {
     else
         log_info "Oh My Zsh is already installed."
         SUMMARY_SUCCESS+=("Oh My Zsh")
+    fi
+}
+
+set_default_shell() {
+    local zsh_bin
+    zsh_bin="$(command -v zsh)" || return
+    [ "$(basename "$SHELL")" = zsh ] && return
+    # Asked here, not in select_features: only matters when zsh is not the login shell.
+    confirm_feature "CHSH" "zsh as your default shell" || return
+
+    # chsh only accepts shells listed in /etc/shells (Homebrew's zsh is not).
+    if ! grep -qx "$zsh_bin" /etc/shells 2>/dev/null; then
+        echo "$zsh_bin" | sudo tee -a /etc/shells > /dev/null
+    fi
+    if chsh -s "$zsh_bin"; then
+        SUMMARY_SUCCESS+=("Default shell: $zsh_bin (log out and back in)")
+    else
+        SUMMARY_FAILED+=("Default shell (run: chsh -s $zsh_bin)")
     fi
 }
 
