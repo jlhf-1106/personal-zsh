@@ -2,17 +2,18 @@
 # Status line that mirrors the Starship Gruvbox Rainbow prompt.
 # All Nerd Font glyphs (caps, separators, OS/branch/node/clock icons) are read at
 # runtime from ~/.config/starship.toml, so they always match the prompt.
-# Segments: os+user | directory | git branch+status | node | time, then model and 5h usage pills.
+# Segments: os+user | directory | git branch+status | node | time, then 5h usage, model and effort pills.
 SEP=$'\x1f'
 
-# One jq call: cwd, model, 5h usage (rounded, clamped to 0..100 in jq so it never depends on the
+# One jq call: cwd, model, effort level (only sent for models that support it), 5h usage (rounded, clamped to 0..100 in jq so it never depends on the
 # locale's decimal separator) and terminal width. Fields are joined with SEP (never whitespace).
-IFS=$SEP read -r cwd model five cols < <(jq -r '
+IFS=$SEP read -r cwd model five cols effort < <(jq -r '
   [ (.workspace.current_dir // .cwd // ""),
     (.model.display_name // ""),
     ((.rate_limits.five_hour.used_percentage | tonumber? | round
       | if . > 100 then 100 elif . < 0 then 0 else . end | tostring) // ""),
-    ((.terminal.width // .terminal_width // .width // .columns // "") | tostring)
+    ((.terminal.width // .terminal_width // .width // .columns // "") | tostring),
+    ((.effort.level // "") | tostring)
   ] | join("\u001f")' 2>/dev/null)
 [ -z "$cwd" ] && cwd=$PWD
 
@@ -56,8 +57,9 @@ FG_aqua="${ESC}[38;2;98;163;100m";  BG_aqua="${ESC}[48;2;98;163;100m"
 FG_blue="${ESC}[38;2;64;138;141m";   BG_blue="${ESC}[48;2;64;138;141m"
 FG_bg3="${ESC}[38;2;102;92;84m";     BG_bg3="${ESC}[48;2;102;92;84m"
 FG_bg1="${ESC}[38;2;60;56;54m";      BG_bg1="${ESC}[48;2;60;56;54m"
-FG_red="${ESC}[38;2;194;33;68m";     BG_red="${ESC}[48;2;194;33;68m"      # #c22144 pill: model
-FG_pill_orange="${ESC}[38;2;235;106;29m"; BG_pill_orange="${ESC}[48;2;235;106;29m"   # #eb6a1d pill: 5h usage
+FG_pill_yellow="${ESC}[38;2;221;155;27m"; BG_pill_yellow="${ESC}[48;2;221;155;27m"   # #dd9b1b pill: 5h usage
+FG_red="${ESC}[38;2;194;33;68m";     BG_red="${ESC}[48;2;194;33;68m"      # #c22144 pill: effort
+FG_pill_orange="${ESC}[38;2;235;106;29m"; BG_pill_orange="${ESC}[48;2;235;106;29m"   # #eb6a1d pill: model
 
 # ---- directory (truncation_length = 3, truncation_symbol = "…/", truncate to repo) ----
 root=$(git -C "$cwd" --no-optional-locks rev-parse --show-toplevel 2>/dev/null)
@@ -158,7 +160,7 @@ out+="${FG_aqua}${BG_blue}${A3}${FG_fg0}"
 out+="${FG_blue}${BG_bg3}${A4}${FG_bg3}${BG_bg1}${A5}${FG_fg0} ${TIME_SYM} $(date +%H:%M) "
 out+="${RESET}${FG_bg1}${CAP_R} ${RESET}"
 
-# right-side group: 5h usage then model, joined Starship-style with left-pointing arrows
+# right-side group: 5h usage (yellow), model (orange), effort (red), joined Starship-style with left-pointing arrows
 ARROW_L=$'\xee\x82\xb2'   # U+E0B2 powerline left arrow
 segs=()   # "color|text" in left-to-right order
 if [ -n "$five" ]; then
@@ -168,9 +170,10 @@ if [ -n "$five" ]; then
   for ((k = 0; k < 10; k++)); do
     if [ "$k" -lt "$filled" ]; then bar+=$'\xe2\x96\x88'; else bar+=$'\xe2\x96\x92'; fi   # █ / ▒
   done
-  segs+=("pill_orange|5h ${bar} ${pct}%")
+  segs+=("pill_yellow|5h ${bar} ${pct}%")
 fi
-[ -n "$model" ] && segs+=("red|$model")
+[ -n "$model" ] && segs+=("pill_orange|$model")
+[ -n "$effort" ] && segs+=("red|$effort")
 right=""
 for i in "${!segs[@]}"; do
   c="${segs[$i]%%|*}"; t="${segs[$i]#*|}"

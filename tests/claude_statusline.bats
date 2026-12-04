@@ -51,6 +51,25 @@ usage_json() { # <percentage>
     assert_output --partial "5h ████▒▒▒▒▒▒ 42%"
 }
 
+@test "statusline script shows 5h usage (yellow), model (orange) and effort (red) in that order" {
+    command -v jq &>/dev/null || skip "jq not installed"
+    local e=$'\033'
+    COLUMNS=120 run_statusline '{"cwd":"/tmp","model":{"display_name":"Opus"},"effort":{"level":"xhigh"},"rate_limits":{"five_hour":{"used_percentage":42}}}'
+    assert_success
+    assert_output --partial "48;2;221;155;27m${e}[38;2;255;255;255m 5h "
+    assert_output --partial "48;2;235;106;29m${e}[38;2;255;255;255m Opus "
+    assert_output --partial "48;2;194;33;68m${e}[38;2;255;255;255m xhigh "
+    assert_output --regexp "5h .*Opus .*xhigh "
+}
+
+@test "statusline script hides the effort pill when the payload has no effort" {
+    command -v jq &>/dev/null || skip "jq not installed"
+    COLUMNS=120 run_statusline "$(usage_json 42)"
+    assert_success
+    assert_output --partial "Opus"
+    refute_output --partial "48;2;194;33;68m"
+}
+
 @test "statusline script does not touch /dev/tty errors when no width is available" {
     command -v jq &>/dev/null || skip "jq not installed"
     unset COLUMNS
