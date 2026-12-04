@@ -62,6 +62,24 @@ usage_json() { # <percentage>
     assert_output --regexp "5h .*Opus .*xhigh "
 }
 
+@test "statusline script accepts effort as a plain string" {
+    command -v jq &>/dev/null || skip "jq not installed"
+    COLUMNS=120 run_statusline '{"cwd":"/tmp","model":{"display_name":"Opus"},"effort":"high","rate_limits":{"five_hour":{"used_percentage":42}}}'
+    assert_success
+    assert_output --partial "5h "
+    assert_output --partial "Opus"
+    assert_output --partial "48;2;194;33;68m${e:-$'\033'}[38;2;255;255;255m high "
+}
+
+@test "statusline script hides only the segment whose field has an unexpected shape" {
+    command -v jq &>/dev/null || skip "jq not installed"
+    COLUMNS=120 run_statusline '{"cwd":"/tmp","model":"Opus","workspace":"x","terminal":"x","effort":{"level":"xhigh"},"rate_limits":{"five_hour":"x"}}'
+    assert_success
+    assert_output --partial " /tmp "
+    assert_output --partial " xhigh "
+    refute_output --partial "5h"
+}
+
 @test "statusline script hides the effort pill when the payload has no effort" {
     command -v jq &>/dev/null || skip "jq not installed"
     COLUMNS=120 run_statusline "$(usage_json 42)"
