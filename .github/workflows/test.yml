@@ -47,7 +47,7 @@ jobs:
         shell: wsl-bash {0}
         run: |
           sudo apt-get update
-          sudo apt-get install -y curl git unzip zsh
+          sudo apt-get install -y curl git unzip zsh jq
           curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
           sudo apt-get install -y nodejs
           sudo npm install -g pnpm@10

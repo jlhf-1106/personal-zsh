@@ -52,6 +52,7 @@ setup() {
     export ENABLE_EXTRACT=false
     export ENABLE_WD=false
     export ENABLE_GIT_LFS=false
+    export ENABLE_CLAUDE_STATUSLINE=false
 
     # Mock command -v for tools
     mock_command "git" "mock git"
@@ -86,6 +87,7 @@ setup() {
     export ENABLE_EXTRACT=false
     export ENABLE_WD=false
     export ENABLE_GIT_LFS=true
+    export ENABLE_CLAUDE_STATUSLINE=false
 
     mock_command "git" "mock git"
 
@@ -103,7 +105,7 @@ setup() {
 
 
 @test "select_features with AWS should add fzf once (awsp needs it)" {
-    for f in AUTOSUGGEST HIGHLIGHT GH FNM PNPM BUN DOCKER DOCKER_COMPOSE SDKMAN MAVEN AZURE NG GOLANG EXTRACT WD GIT_LFS; do
+    for f in AUTOSUGGEST HIGHLIGHT GH FNM PNPM BUN DOCKER DOCKER_COMPOSE SDKMAN MAVEN AZURE NG GOLANG EXTRACT WD GIT_LFS CLAUDE_STATUSLINE; do
         export "ENABLE_$f=false"
     done
     export ENABLE_AWS=true ENABLE_FZF=true
@@ -116,6 +118,29 @@ setup() {
     export ENABLE_FZF=false BREW_DEPS=""
     select_features > /dev/null || true
     [[ " $BREW_DEPS " == *" fzf "* ]]
+}
+
+@test "select_features with CLAUDE_STATUSLINE enabled should set INSTALL_CLAUDE_STATUSLINE and add jq" {
+    for f in AUTOSUGGEST HIGHLIGHT GH FNM PNPM BUN DOCKER DOCKER_COMPOSE SDKMAN MAVEN AWS AZURE NG GOLANG FZF EXTRACT WD GIT_LFS; do
+        export "ENABLE_$f=false"
+    done
+    export ENABLE_CLAUDE_STATUSLINE=true
+    mock_command "git" "mock git"
+
+    select_features > /dev/null || true
+    [ "$INSTALL_CLAUDE_STATUSLINE" = true ]
+    [[ " $BREW_DEPS " == *" jq "* ]]
+}
+
+@test "select_features with CLAUDE_STATUSLINE disabled should not install it or add jq" {
+    for f in AUTOSUGGEST HIGHLIGHT GH FNM PNPM BUN DOCKER DOCKER_COMPOSE SDKMAN MAVEN AWS AZURE NG GOLANG FZF EXTRACT WD GIT_LFS CLAUDE_STATUSLINE; do
+        export "ENABLE_$f=false"
+    done
+    mock_command "git" "mock git"
+
+    select_features > /dev/null || true
+    [ "$INSTALL_CLAUDE_STATUSLINE" = false ]
+    [[ " $BREW_DEPS " != *" jq "* ]]
 }
 
 @test "select_features should add zsh to BREW_DEPS when zsh is missing" {
